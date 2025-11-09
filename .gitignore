@@ -1,0 +1,49 @@
+# Flask
+instance/
+*.db
+*.sqlite
+*.sqlite3
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+.env
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Logs
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Uploaded images
+static/uploads/*
+static/processed/*
+!static/uploads/.gitkeep
+!static/processed/.gitkeep
+
+# Environment variables
+.env
+.env.local
+.env.development
+.env.production
+
+# Flask session
+flask_session/
+
+# Migrations (not used in this project but keeping for reference)
+migrations/versions/*.py
+!migrations/versions/.gitkeep
