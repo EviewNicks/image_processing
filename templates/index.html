@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+
+{% block title %}Beranda - Flask Image Processing{% endblock %}
+
+{% block content %}
+<!-- Hero Section -->
+<section class="glass-hero">
+    <div class="container" style="max-width: 1000px; margin: 0 auto;">
+        <h1>Flask Image Processing</h1>
+        <p>Transformasi gambar digital dengan 8 filter efek menarik menggunakan teknologi modern</p>
+
+        <div class="d-flex gap-3 justify-center flex-wrap" style="margin-top: 2rem;">
+            <a href="{{ url_for('processing.processing') }}" class="glass-button">
+                <i class="fas fa-magic"></i> Mulai Proses
+            </a>
+            <a href="{{ url_for('gallery.gallery') }}" class="glass-button" style="background: var(--secondary-gradient);">
+                <i class="fas fa-images"></i> Lihat Galeri
+            </a>
+        </div>
+    </div>
+</section>
+
+<!-- Features Section -->
+<section style="padding: 3rem 1rem;">
+    <div class="container" style="max-width: 1200px; margin: 0 auto;">
+        <h2 class="text-center" style="font-size: 2.5rem; margin-bottom: 1rem; color: var(--text-primary);">
+            Fitur Unggulan
+        </h2>
+        <p class="text-center" style="font-size: 1.1rem; color: var(--text-secondary); margin-bottom: 3rem;">
+            Nikmati kemudahan pengolahan citra dengan antarmuka modern dan intuitif
+        </p>
+
+        <div class="glass-filter-grid">
+            <div class="glass-card">
+                <div style="font-size: 3rem; margin-bottom: 1rem; text-align: center;">
+                    <i class="fas fa-upload" style="color: #4facfe;"></i>
+                </div>
+                <h3 style="text-align: center; margin-bottom: 1rem;">Upload Mudah</h3>
+                <p style="color: var(--text-secondary); text-align: center;">
+                    Drag & drop atau pilih file gambar dengan berbagai format (JPG, PNG, BMP, GIF)
+                </p>
+            </div>
+
+            <div class="glass-card">
+                <div style="font-size: 3rem; margin-bottom: 1rem; text-align: center;">
+                    <i class="fas fa-filter" style="color: #f093fb;"></i>
+                </div>
+                <h3 style="text-align: center; margin-bottom: 1rem;">8 Filter Efek</h3>
+                <p style="color: var(--text-secondary); text-align: center;">
+                    Grayscale, Blur, Sharpen, Edge Detection, Brightness, Contrast, Sepia, dan Invert
+                </p>
+            </div>
+
+            <div class="glass-card">
+                <div style="font-size: 3rem; margin-bottom: 1rem; text-align: center;">
+                    <i class="fas fa-eye" style="color: #667eea;"></i>
+                </div>
+                <h3 style="text-align: center; margin-bottom: 1rem;">Preview Real-time</h3>
+                <p style="color: var(--text-secondary); text-align: center;">
+                    Lihat hasil filter secara langsung sebelum menyimpan gambar
+                </p>
+            </div>
+
+            <div class="glass-card">
+                <div style="font-size: 3rem; margin-bottom: 1rem; text-align: center;">
+                    <i class="fas fa-download" style="color: #f5576c;"></i>
+                </div>
+                <h3 style="text-align: center; margin-bottom: 1rem;">Download Hasil</h3>
+                <p style="color: var(--text-secondary); text-align: center;">
+                    Simpan gambar yang telah diproses dengan kualitas tinggi
+                </p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Filter Showcase -->
+<section style="padding: 3rem 1rem; background: rgba(255, 255, 255, 0.02);">
+    <div class="container" style="max-width: 1200px; margin: 0 auto;">
+        <h2 class="text-center" style="font-size: 2.5rem; margin-bottom: 1rem; color: var(--text-primary);">
+            Filter Tersedia
+        </h2>
+        <p class="text-center" style="font-size: 1.1rem; color: var(--text-secondary); margin-bottom: 3rem;">
+            Pilih dari berbagai filter efek untuk mengubah tampilan gambar Anda
+        </p>
+
+        <div class="glass-filter-grid">
+            <div class="glass-filter-item">
+                <h3><i class="fas fa-adjust"></i> Grayscale</h3>
+                <p>Ubah gambar menjadi hitam putih klasik</p>
+            </div>
+
+            <div class="glass-filter-item">
+                <h3><i class="fas fa-circle"></i> Blur</h3>
+                <p>Buat efek blur dengan intensitas yang dapat diatur</p>
+            </div>
+
+            <div class="glass-filter-item">
+                <h3><i class="fas fa-mountain"></i> Sharpen</h3>
+                <p>Tingkatkan ketajaman detail gambar</p>
+            </div>
+
+            <div class="glass-filter-item">
+                <h3><i class="fas fa-border-style"></i> Edge Detection</h3>
+                <p>Tampilkan garis tepi pada gambar</p>
+            </div>
+
+            <div class="glass-filter-item">
+                <h3><i class="fas fa-sun"></i> Brightness</h3>
+                <p>Atur kecerahan gambar (0-200%)</p>
+            </div>
+
+            <div class="glass-filter-item">
+                <h3><i class="fas fa-adjust-half"></i> Contrast</h3>
+                <p>Sesuaikan kontras gambar (0-200%)</p>
+            </div>
+
+            <div class="glass-filter-item">
+                <h3><i class="fas fa-coffee"></i> Sepia</h3>
+                <p>Berikan efek vintage bergaya jadul</p>
+            </div>
+
+            <div class="glass-filter-item">
+                <h3><i class="fas fa-exchange-alt"></i> Invert</h3>
+                <p>Balikkan semua warna pada gambar</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- How It Works -->
+<section style="padding: 3rem 1rem;">
+    <div class="container" style="max-width: 1000px; margin: 0 auto;">
+        <h2 class="text-center" style="font-size: 2.5rem; margin-bottom: 1rem; color: var(--text-primary);">
+            Cara Kerja
+        </h2>
+        <p class="text-center" style="font-size: 1.1rem; color: var(--text-secondary); margin-bottom: 3rem;">
+            Tiga langkah mudah untuk memproses gambar Anda
+        </p>
+
+        <div class="d-flex justify-center align-center flex-column gap-4" style="max-width: 800px; margin: 0 auto;">
+            <!-- Step 1 -->
+            <div class="glass-card d-flex align-center gap-4" style="width: 100%;">
+                <div style="font-size: 2rem; min-width: 60px; text-align: center;">
+                    <i class="fas fa-upload" style="color: #4facfe;"></i>
+                </div>
+                <div style="flex: 1;">
+                    <h3 style="margin: 0 0 0.5rem 0;">1. Upload Gambar</h3>
+                    <p style="margin: 0; color: var(--text-secondary);">
+                        Pilih atau drag file gambar ke area upload yang telah disediakan
+                    </p>
+                </div>
+            </div>
+
+            <!-- Arrow -->
+            <div style="text-align: center; color: var(--text-muted); font-size: 1.5rem;">
+                <i class="fas fa-chevron-down"></i>
+            </div>
+
+            <!-- Step 2 -->
+            <div class="glass-card d-flex align-center gap-4" style="width: 100%;">
+                <div style="font-size: 2rem; min-width: 60px; text-align: center;">
+                    <i class="fas fa-magic" style="color: #f093fb;"></i>
+                </div>
+                <div style="flex: 1;">
+                    <h3 style="margin: 0 0 0.5rem 0;">2. Pilih Filter</h3>
+                    <p style="margin: 0; color: var(--text-secondary);">
+                        Pilih filter yang diinginkan dan atur parameter jika diperlukan
+                    </p>
+                </div>
+            </div>
+
+            <!-- Arrow -->
+            <div style="text-align: center; color: var(--text-muted); font-size: 1.5rem;">
+                <i class="fas fa-chevron-down"></i>
+            </div>
+
+            <!-- Step 3 -->
+            <div class="glass-card d-flex align-center gap-4" style="width: 100%;">
+                <div style="font-size: 2rem; min-width: 60px; text-align: center;">
+                    <i class="fas fa-download" style="color: #f5576c;"></i>
+                </div>
+                <div style="flex: 1;">
+                    <h3 style="margin: 0 0 0.5rem 0;">3. Download Hasil</h3>
+                    <p style="margin: 0; color: var(--text-secondary);">
+                        Lihat preview dan download gambar yang telah diproses
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- CTA Section -->
+<section style="padding: 3rem 1rem;">
+    <div class="container" style="max-width: 800px; margin: 0 auto; text-align: center;">
+        <div class="glass-card" style="padding: 3rem; background: var(--accent-gradient); background: linear-gradient(135deg, rgba(79, 172, 254, 0.1), rgba(0, 242, 254, 0.1));">
+            <h2 style="margin: 0 0 1rem 0; font-size: 2rem;">Siap Memulai?</h2>
+            <p style="margin: 0 0 2rem 0; font-size: 1.1rem; color: var(--text-secondary);">
+                Upload gambar Anda sekarang dan coba berbagai filter efek yang tersedia
+            </p>
+            <a href="{{ url_for('processing.processing') }}" class="glass-button" style="font-size: 1.1rem; padding: 15px 30px;">
+                <i class="fas fa-rocket"></i> Mulai Sekarang
+            </a>
+        </div>
+    </div>
+</section>
+{% endblock %}

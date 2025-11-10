@@ -2,25 +2,220 @@
 Processing routes for image upload and filter application
 """
 
-from flask import Blueprint, render_template, request
+from flask import Blueprint, render_template, request, jsonify, current_app, send_file
+from werkzeug.utils import secure_filename
+from PIL import Image
+import os
+import tempfile
+
+from app.services.image_processor import ImageProcessor
+from app.services.file_manager import FileManager
+from app.models.image import Image
+from app.extensions import db
+from app.utils.validators import (
+    validate_filter_type, validate_brightness_contrast_factor,
+    validate_blur_radius, validate_sharpen_factor, ValidationError
+)
 
 processing_bp = Blueprint('processing', __name__)
+
+# Initialize services
+file_manager = FileManager()
+image_processor = ImageProcessor()
 
 @processing_bp.route('/')
 def processing():
     """Image processing page route"""
     return render_template('processing.html')
 
-@processing_bp.route('/upload', methods=['GET', 'POST'])
+@processing_bp.route('/upload', methods=['POST'])
 def upload_image():
     """Handle image upload"""
-    if request.method == 'POST':
-        # TODO: Implement image upload logic
-        pass
-    return '<h1>Upload Image Page</h1><p>Image upload functionality will be implemented here.</p>'
+    try:
+        if 'file' not in request.files:
+            return jsonify({'success': False, 'error': 'No file selected'}), 400
+
+        file = request.files['file']
+
+        if file.filename == '':
+            return jsonify({'success': False, 'error': 'No file selected'}), 400
+
+        # Save uploaded file
+        file_info = file_manager.save_uploaded_file(file)
+
+        if file_info['success']:
+            # Get image info
+            image_info = image_processor.get_image_info(file_info['file_path'])
+
+            return jsonify({
+                'success': True,
+                'file_info': {
+                    'original_filename': file_info['original_filename'],
+                    'unique_filename': file_info['unique_filename'],
+                    'relative_path': file_info['relative_path'],
+                    'file_size': file_info['file_size'],
+                    'image_info': image_info
+                }
+            })
+        else:
+            return jsonify({'success': False, 'error': 'Failed to save file'}), 500
+
+    except ValidationError as e:
+        return jsonify({'success': False, 'error': str(e)}), 400
+    except Exception as e:
+        current_app.logger.error(f"Upload error: {str(e)}")
+        return jsonify({'success': False, 'error': 'Upload failed. Please try again.'}), 500
 
 @processing_bp.route('/apply_filter', methods=['POST'])
 def apply_filter():
     """Apply filter to uploaded image"""
-    # TODO: Implement filter application logic
-    return '<h1>Apply Filter Page</h1><p>Filter application functionality will be implemented here.</p>'
+    try:
+        data = request.get_json()
+
+        if not data:
+            return jsonify({'success': False, 'error': 'No data provided'}), 400
+
+        # Validate required fields
+        image_path = data.get('image_path')
+        filter_type = data.get('filter_type')
+
+        if not image_path or not filter_type:
+            return jsonify({'success': False, 'error': 'Missing required fields'}), 400
+
+        # Validate filter type
+        validate_filter_type(filter_type)
+
+        # Get filter parameters
+        filter_params = {}
+        if filter_type == 'blur':
+            radius = data.get('radius', 2.0)
+            filter_params['radius'] = validate_blur_radius(radius)
+        elif filter_type == 'sharpen':
+            factor = data.get('factor', 1.5)
+            filter_params['factor'] = validate_sharpen_factor(factor)
+        elif filter_type in ['brightness', 'contrast']:
+            factor = data.get('factor', 1.2 if filter_type == 'brightness' else 1.5)
+            filter_params['factor'] = validate_brightness_contrast_factor(factor)
+
+        # Construct full image path
+        full_path = os.path.join(current_app.root_path, image_path)
+
+        if not os.path.exists(full_path):
+            return jsonify({'success': False, 'error': 'Original image not found'}), 404
+
+        # Open and process image
+        with Image.open(full_path) as img:
+            # Resize if too large
+            processed_img = image_processor.resize_image(img)
+
+            # Apply filter
+            filtered_img = image_processor.apply_filter(processed_img, filter_type, **filter_params)
+
+        # Save processed image
+        original_filename = os.path.basename(image_path)
+        processed_info = file_manager.save_processed_image(
+            filtered_img, original_filename, filter_type
+        )
+
+        if processed_info['success']:
+            # Save to database
+            image_record = Image(
+                original_name=original_filename,
+                processed_name=processed_info['processed_filename'],
+                filter_type=filter_type,
+                file_size=processed_info['file_size']
+            )
+            db.session.add(image_record)
+            db.session.commit()
+
+            return jsonify({
+                'success': True,
+                'processed_info': {
+                    'processed_filename': processed_info['processed_filename'],
+                    'relative_path': processed_info['relative_path'],
+                    'filter_type': processed_info['filter_type'],
+                    'file_size': processed_info['file_size'],
+                    'image_id': image_record.id
+                }
+            })
+        else:
+            return jsonify({'success': False, 'error': 'Failed to save processed image'}), 500
+
+    except ValidationError as e:
+        return jsonify({'success': False, 'error': str(e)}), 400
+    except Exception as e:
+        current_app.logger.error(f"Filter application error: {str(e)}")
+        return jsonify({'success': False, 'error': 'Filter application failed. Please try again.'}), 500
+
+@processing_bp.route('/filters')
+def get_available_filters():
+    """Get list of available filters"""
+    try:
+        filters = image_processor.get_available_filters()
+        return jsonify({'success': True, 'filters': filters})
+    except Exception as e:
+        current_app.logger.error(f"Error getting filters: {str(e)}")
+        return jsonify({'success': False, 'error': 'Failed to get filters'}), 500
+
+@processing_bp.route('/preview', methods=['POST'])
+def preview_filter():
+    """Generate filter preview (without saving)"""
+    try:
+        data = request.get_json()
+
+        if not data or 'image_path' not in data or 'filter_type' not in data:
+            return jsonify({'success': False, 'error': 'Missing required fields'}), 400
+
+        image_path = data['image_path']
+        filter_type = data['filter_type']
+
+        # Validate filter type
+        validate_filter_type(filter_type)
+
+        # Get filter parameters
+        filter_params = {}
+        if filter_type == 'blur':
+            radius = data.get('radius', 2.0)
+            filter_params['radius'] = validate_blur_radius(radius)
+        elif filter_type == 'sharpen':
+            factor = data.get('factor', 1.5)
+            filter_params['factor'] = validate_sharpen_factor(factor)
+        elif filter_type in ['brightness', 'contrast']:
+            factor = data.get('factor', 1.2 if filter_type == 'brightness' else 1.5)
+            filter_params['factor'] = validate_brightness_contrast_factor(factor)
+
+        # Construct full image path
+        full_path = os.path.join(current_app.root_path, image_path)
+
+        if not os.path.exists(full_path):
+            return jsonify({'success': False, 'error': 'Image not found'}), 404
+
+        # Open and process image
+        with Image.open(full_path) as img:
+            # Resize for preview (smaller for faster processing)
+            preview_img = image_processor.resize_image(img, max_size=800)
+            filtered_preview = image_processor.apply_filter(preview_img, filter_type, **filter_params)
+
+        # Save to temporary file
+        with tempfile.NamedTemporaryFile(delete=False, suffix='.jpg') as tmp_file:
+            filtered_preview.save(tmp_file.name, 'JPEG', quality=75)
+            temp_path = tmp_file.name
+
+        # Convert to base64 for JSON response
+        import base64
+        with open(temp_path, 'rb') as f:
+            image_data = base64.b64encode(f.read()).decode('utf-8')
+
+        # Clean up temp file
+        os.unlink(temp_path)
+
+        return jsonify({
+            'success': True,
+            'preview_data': f'data:image/jpeg;base64,{image_data}'
+        })
+
+    except ValidationError as e:
+        return jsonify({'success': False, 'error': str(e)}), 400
+    except Exception as e:
+        current_app.logger.error(f"Preview generation error: {str(e)}")
+        return jsonify({'success': False, 'error': 'Preview generation failed'}), 500

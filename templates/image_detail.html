@@ -1,0 +1,272 @@
+{% extends "base.html" %}
+
+{% block title %}{{ image.original_name }} - Detail{% endblock %}
+
+{% block content %}
+<div class="container" style="max-width: 1200px; margin: 0 auto; padding: 2rem 1rem;">
+    <!-- Back Button -->
+    <div style="margin-bottom: 2rem;">
+        <a href="{{ url_for('gallery.gallery') }}" class="glass-button" style="background: rgba(255, 255, 255, 0.1);">
+            <i class="fas fa-arrow-left"></i> Kembali ke Galeri
+        </a>
+    </div>
+
+    {% if image %}
+    <div class="glass-card">
+        <div class="d-flex justify-between align-center flex-wrap gap-3" style="margin-bottom: 2rem;">
+            <h1 style="margin: 0; font-size: 2rem;">{{ image.original_name }}</h1>
+            <div class="d-flex gap-2">
+                <a href="{{ url_for('gallery.download_image', image_id=image.id) }}" class="glass-button" style="background: var(--accent-gradient);">
+                    <i class="fas fa-download"></i> Download
+                </a>
+                <button onclick="deleteImage({{ image.id }})" class="glass-button" style="background: var(--secondary-gradient);">
+                    <i class="fas fa-trash"></i> Hapus
+                </button>
+            </div>
+        </div>
+
+        <div class="d-flex justify-center flex-wrap gap-4">
+            <!-- Processed Image -->
+            <div style="flex: 1; min-width: 300px; max-width: 600px;">
+                <div class="glass-card" style="padding: 1rem;">
+                    <h3 style="margin: 0 0 1rem 0; text-align: center;">Hasil Filter</h3>
+                    <div style="text-align: center; background: rgba(0,0,0,0.1); border-radius: 15px; padding: 1rem;">
+                        <img src="{{ url_for('static', filename='processed/' + image.processed_name) }}"
+                             alt="{{ image.original_name }} - {{ image.filter_type }}"
+                             style="max-width: 100%; max-height: 500px; border-radius: 10px;">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Image Information -->
+            <div style="flex: 0 0 350px;">
+                <div class="glass-card">
+                    <h3 style="margin: 0 0 1.5rem 0;">Informasi Gambar</h3>
+
+                    <div class="info-section">
+                        <h4 style="margin: 0 0 1rem 0; color: var(--text-secondary); font-size: 0.9rem;">DETAIL FILE</h4>
+                        <div class="info-grid">
+                            <div class="info-item">
+                                <span class="info-label">Nama Asli:</span>
+                                <span class="info-value">{{ image.original_name }}</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Filter:</span>
+                                <span class="info-value">
+                                    <span class="filter-badge" style="background: var(--accent-gradient); padding: 4px 8px; border-radius: 20px; font-size: 0.8rem;">
+                                        {{ image.filter_type.replace('_', ' ').title() }}
+                                    </span>
+                                </span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Ukuran File:</span>
+                                <span class="info-value">{{ (image.file_size / 1024)|round|int }} KB</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Tanggal Proses:</span>
+                                <span class="info-value">{{ image.process_date.strftime('%d %B %Y, %H:%M:%S') }}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="info-section" style="margin-top: 2rem;">
+                        <h4 style="margin: 0 0 1rem 0; color: var(--text-secondary); font-size: 0.9rem;">FILTER INFO</h4>
+                        <div class="filter-description">
+                            <p style="margin: 0; color: var(--text-secondary);">
+                                {% if image.filter_type == 'grayscale' %}
+                                    Konversi gambar ke mode hitam putih klasik dengan menghilangkan informasi warna.
+                                {% elif image.filter_type == 'blur' %}
+                                    Efek blur yang memberikan kesan lembut dan fokus yang berkurang pada gambar.
+                                {% elif image.filter_type == 'sharpen' %}
+                                    Peningkatan ketajaman detail pada gambar untuk membuat tepi lebih jelas.
+                                {% elif image.filter_type == 'edge_detection' %}
+                                    Deteksi dan penonjolan garis tepi pada gambar untuk menciptakan efek sketsa.
+                                {% elif image.filter_type == 'brightness' %}
+                                    Penyesuaian kecerahan gambar untuk membuatnya lebih terang atau lebih gelap.
+                                {% elif image.filter_type == 'contrast' %}
+                                    Pengaturan kontras untuk meningkatkan atau mengurangi perbedaan antara warna terang dan gelap.
+                                {% elif image.filter_type == 'sepia' %}
+                                    Efek vintage bergaya jadul dengan memberikan tone coklat khas.
+                                {% elif image.filter_type == 'invert' %}
+                                    Pembalikan semua warna pada gambar (negatif foto).
+                                {% endif %}
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="info-section" style="margin-top: 2rem;">
+                        <h4 style="margin: 0 0 1rem 0; color: var(--text-secondary); font-size: 0.9rem;">AKSI</h4>
+                        <div class="d-flex gap-2 flex-column">
+                            <a href="{{ url_for('gallery.download_image', image_id=image.id) }}" class="glass-button" style="text-align: center;">
+                                <i class="fas fa-download"></i> Download Gambar
+                            </a>
+                            <button onclick="shareImage()" class="glass-button" style="background: var(--secondary-gradient); text-align: center;">
+                                <i class="fas fa-share"></i> Bagikan
+                            </button>
+                            <button onclick="deleteImage({{ image.id }})" class="glass-button" style="background: var(--glass-bg); border: 1px solid rgba(255, 71, 87, 0.3); text-align: center;">
+                                <i class="fas fa-trash"></i> Hapus Gambar
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <div class="glass-card" style="text-align: center; padding: 3rem;">
+        <div style="font-size: 4rem; margin-bottom: 1rem; color: var(--text-muted);">
+            <i class="fas fa-exclamation-triangle"></i>
+        </div>
+        <h3 style="margin: 0 0 1rem 0;">Gambar tidak ditemukan</h3>
+        <p style="margin: 0 0 2rem 0; color: var(--text-secondary);">
+            Gambar yang Anda cari tidak tersedia atau telah dihapus.
+        </p>
+        <a href="{{ url_for('gallery.gallery') }}" class="glass-button">
+            <i class="fas fa-images"></i> Lihat Galeri
+        </a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Delete image
+async function deleteImage(imageId) {
+    if (!confirm('Apakah Anda yakin ingin menghapus gambar ini? Tindakan ini tidak dapat dibatalkan.')) {
+        return;
+    }
+
+    try {
+        const response = await fetch(`/gallery/delete/${imageId}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            }
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+            showAlert('Gambar berhasil dihapus', 'success');
+            setTimeout(() => {
+                window.location.href = '{{ url_for("gallery.gallery") }}';
+            }, 1500);
+        } else {
+            showAlert(data.error || 'Gagal menghapus gambar', 'error');
+        }
+    } catch (error) {
+        showAlert('Terjadi kesalahan saat menghapus gambar', 'error');
+    }
+}
+
+// Share image
+function shareImage() {
+    if (navigator.share) {
+        navigator.share({
+            title: '{{ image.original_name }} - {{ image.filter_type.replace("_", " ").title() }}',
+            text: 'Lihat gambar yang telah saya proses dengan Flask Image Processing',
+            url: window.location.href
+        }).catch(err => console.log('Error sharing:', err));
+    } else {
+        // Fallback: Copy to clipboard
+        const dummy = document.createElement('input');
+        document.body.appendChild(dummy);
+        dummy.value = window.location.href;
+        dummy.select();
+        document.execCommand('copy');
+        document.body.removeChild(dummy);
+
+        showAlert('Link telah disalin ke clipboard', 'success');
+    }
+}
+
+// Initialize zoom functionality
+document.addEventListener('DOMContentLoaded', function() {
+    const img = document.querySelector('img[alt*="{{ image.original_name }}"]');
+    if (img) {
+        img.addEventListener('click', function() {
+            // Simple zoom functionality
+            if (this.style.transform === 'scale(2)') {
+                this.style.transform = 'scale(1)';
+                this.style.cursor = 'zoom-in';
+            } else {
+                this.style.transform = 'scale(2)';
+                this.style.cursor = 'zoom-out';
+                this.style.transition = 'transform 0.3s ease';
+            }
+        });
+        img.style.cursor = 'zoom-in';
+    }
+});
+</script>
+
+<style>
+.info-section {
+    padding: 1.5rem;
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 10px;
+    margin-bottom: 1rem;
+}
+
+.info-grid {
+    display: grid;
+    gap: 1rem;
+}
+
+.info-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.info-item:last-child {
+    border-bottom: none;
+}
+
+.info-label {
+    color: var(--text-secondary);
+    font-weight: 500;
+}
+
+.info-value {
+    color: var(--text-primary);
+    font-weight: 600;
+}
+
+.filter-description {
+    line-height: 1.6;
+}
+
+.filter-badge {
+    text-transform: capitalize;
+    font-weight: 600;
+}
+
+@media (max-width: 768px) {
+    .container {
+        padding: 1rem;
+    }
+
+    .info-section {
+        padding: 1rem;
+    }
+
+    .info-item {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.25rem;
+    }
+
+    .info-label {
+        font-size: 0.9rem;
+    }
+
+    .info-value {
+        font-size: 0.95rem;
+    }
+}
+</style>
+{% endblock %}

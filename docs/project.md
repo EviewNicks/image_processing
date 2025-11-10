@@ -74,7 +74,6 @@
 
 Project Structure
 
-flask_image_app/
 ├── app/
 │ ├── **init**.py # Flask app factory
 │ ├── config.py # Configuration management

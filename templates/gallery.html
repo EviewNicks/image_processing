@@ -1,0 +1,444 @@
+{% extends "base.html" %}
+
+{% block title %}Galeri - Flask Image Processing{% endblock %}
+
+{% block content %}
+<div class="container" style="max-width: 1400px; margin: 0 auto; padding: 2rem 1rem;">
+    <!-- Header -->
+    <div class="glass-hero" style="padding: 2rem 0;">
+        <h1>Galeri Gambar</h1>
+        <p>Koleksi gambar yang telah diproses dengan berbagai filter</p>
+    </div>
+
+    <!-- Error Message -->
+    {% if error %}
+        <div class="glass-alert error">
+            <strong>Error:</strong> {{ error }}
+        </div>
+    {% endif %}
+
+    <!-- Stats Section -->
+    <div id="stats-section" class="d-flex justify-center gap-4 flex-wrap" style="margin: 2rem 0;">
+        <div class="glass-card" style="min-width: 200px; text-align: center;">
+            <h3 id="total-images" style="margin: 0; font-size: 2rem;">-</h3>
+            <p style="margin: 0.5rem 0 0 0; color: var(--text-secondary);">Total Gambar</p>
+        </div>
+        <div class="glass-card" style="min-width: 200px; text-align: center;">
+            <h3 id="unique-filters" style="margin: 0; font-size: 2rem;">-</h3>
+            <p style="margin: 0.5rem 0 0 0; color: var(--text-secondary);">Filter Digunakan</p>
+        </div>
+    </div>
+
+    <!-- Filter Controls -->
+    <div class="glass-card" style="margin: 2rem 0; padding: 1.5rem;">
+        <div class="d-flex justify-between align-center flex-wrap gap-3">
+            <div>
+                <h3 style="margin: 0 0 1rem 0;">Filter Berdasarkan:</h3>
+                <div class="d-flex gap-2 flex-wrap">
+                    <button class="glass-button filter-btn" data-filter="" style="background: rgba(255, 255, 255, 0.1); font-size: 0.9rem; padding: 8px 16px;">
+                        Semua
+                    </button>
+                    <div id="filter-buttons">
+                        <!-- Filter buttons will be loaded dynamically -->
+                    </div>
+                </div>
+            </div>
+
+            <div class="d-flex gap-2 align-center">
+                <label for="per-page" style="color: var(--text-secondary);">Tampilkan:</label>
+                <select id="per-page" class="glass-input" style="width: auto; padding: 8px 12px;">
+                    <option value="12">12</option>
+                    <option value="24">24</option>
+                    <option value="36">36</option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    <!-- Gallery Grid -->
+    <div id="gallery-section">
+        {% if pagination and pagination.items %}
+            <div class="glass-gallery" id="gallery-grid">
+                {% for image in pagination.items %}
+                <div class="glass-gallery-item" data-image-id="{{ image.id }}">
+                    <div style="position: relative; overflow: hidden; height: 200px;">
+                        <img src="{{ url_for('static', filename='processed/' + image.processed_name) }}"
+                             alt="{{ image.original_name }} - {{ image.filter_type }}"
+                             loading="lazy"
+                             onclick="viewImage({{ image.id }})">
+                        <div class="glass-overlay" style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: linear-gradient(to bottom, transparent, rgba(0,0,0,0.7)); display: flex; align-items: flex-end; padding: 1rem; opacity: 0; transition: opacity 0.3s ease;">
+                            <div style="color: white; width: 100%;">
+                                <div style="font-size: 0.8rem; opacity: 0.8;">{{ image.process_date.strftime('%d %b %Y, %H:%M') }}</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="glass-gallery-content">
+                        <h3 style="font-size: 1rem; margin-bottom: 0.5rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                            {{ image.original_name }}
+                        </h3>
+                        <div class="d-flex justify-between align-center" style="margin-bottom: 1rem;">
+                            <span class="filter-badge" style="background: var(--accent-gradient); padding: 4px 8px; border-radius: 20px; font-size: 0.8rem;">
+                                {{ image.filter_type.replace('_', ' ').title() }}
+                            </span>
+                            <span style="font-size: 0.8rem; color: var(--text-muted);">
+                                {{ (image.file_size / 1024)|round|int }} KB
+                            </span>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <button onclick="viewImage({{ image.id }})" class="glass-button" style="flex: 1; font-size: 0.8rem; padding: 8px;">
+                                <i class="fas fa-eye"></i> Lihat
+                            </button>
+                            <button onclick="downloadImage({{ image.id }})" class="glass-button" style="flex: 1; font-size: 0.8rem; padding: 8px; background: var(--secondary-gradient);">
+                                <i class="fas fa-download"></i> Unduh
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+
+            <!-- Pagination -->
+            {% if pagination.total_pages > 1 %}
+            <div class="d-flex justify-center align-center gap-2" style="margin-top: 3rem;">
+                {% if pagination.has_prev %}
+                    <button onclick="loadPage({{ pagination.prev_num }})" class="glass-button" style="padding: 8px 16px;">
+                        <i class="fas fa-chevron-left"></i> Sebelumnya
+                    </button>
+                {% endif %}
+
+                <div class="d-flex gap-1">
+                    {% for page_num in range(1, pagination.total_pages + 1) %}
+                        {% if page_num == pagination.page %}
+                            <button class="glass-button" style="background: var(--accent-gradient); padding: 8px 12px;" disabled>
+                                {{ page_num }}
+                            </button>
+                        {% elif page_num <= 3 or page_num > pagination.total_pages - 3 or (page_num >= pagination.page - 1 and page_num <= pagination.page + 1) %}
+                            <button onclick="loadPage({{ page_num }})" class="glass-button" style="padding: 8px 12px;">
+                                {{ page_num }}
+                            </button>
+                        {% elif page_num == 4 or page_num == pagination.total_pages - 3 %}
+                            <span style="color: var(--text-muted); padding: 8px;">...</span>
+                        {% endif %}
+                    {% endfor %}
+                </div>
+
+                {% if pagination.has_next %}
+                    <button onclick="loadPage({{ pagination.next_num }})" class="glass-button" style="padding: 8px 16px;">
+                        Berikutnya <i class="fas fa-chevron-right"></i>
+                    </button>
+                {% endif %}
+            </div>
+            {% endif %}
+        {% else %}
+            <div class="glass-card" style="text-align: center; padding: 3rem;">
+                <div style="font-size: 4rem; margin-bottom: 1rem; color: var(--text-muted);">
+                    <i class="fas fa-images"></i>
+                </div>
+                <h3 style="margin: 0 0 1rem 0;">Belum ada gambar</h3>
+                <p style="margin: 0 0 2rem 0; color: var(--text-secondary);">
+                    Mulai proses gambar untuk melihat hasilnya di sini
+                </p>
+                <a href="{{ url_for('processing.processing') }}" class="glass-button">
+                    <i class="fas fa-plus"></i> Proses Gambar
+                </a>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Image Modal -->
+<div id="image-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 2000; justify-content: center; align-items: center; padding: 2rem;">
+    <div class="glass-container" style="max-width: 900px; width: 100%; max-height: 90vh; overflow-y: auto; position: relative;">
+        <button onclick="closeModal()" style="position: absolute; top: 1rem; right: 1rem; background: none; border: none; color: var(--text-primary); font-size: 1.5rem; cursor: pointer; z-index: 1;">
+            <i class="fas fa-times"></i>
+        </button>
+
+        <div id="modal-content" style="padding: 2rem;">
+            <!-- Content will be loaded dynamically -->
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Global variables
+let currentFilter = '';
+let currentPage = {{ pagination.page if pagination else 1 }};
+let currentPerPage = 12;
+
+// Initialize
+document.addEventListener('DOMContentLoaded', function() {
+    loadStats();
+    loadFilterButtons();
+    setupEventListeners();
+});
+
+// Setup event listeners
+function setupEventListeners() {
+    // Per page change
+    document.getElementById('per-page').addEventListener('change', (e) => {
+        currentPerPage = parseInt(e.target.value);
+        loadGallery(1, currentFilter);
+    });
+
+    // Modal close on background click
+    document.getElementById('image-modal').addEventListener('click', (e) => {
+        if (e.target.id === 'image-modal') {
+            closeModal();
+        }
+    });
+
+    // Add hover effects to gallery items
+    document.querySelectorAll('.glass-gallery-item').forEach(item => {
+        const img = item.querySelector('img');
+        const overlay = item.querySelector('.glass-overlay');
+
+        if (img && overlay) {
+            item.addEventListener('mouseenter', () => {
+                overlay.style.opacity = '1';
+            });
+
+            item.addEventListener('mouseleave', () => {
+                overlay.style.opacity = '0';
+            });
+        }
+    });
+}
+
+// Load statistics
+async function loadStats() {
+    try {
+        const response = await fetch('/gallery/stats');
+        const data = await response.json();
+
+        if (data.success) {
+            document.getElementById('total-images').textContent = data.stats.total_images;
+            document.getElementById('unique-filters').textContent = data.stats.filter_stats.length;
+        }
+    } catch (error) {
+        console.error('Failed to load stats:', error);
+    }
+}
+
+// Load filter buttons
+async function loadFilterButtons() {
+    try {
+        const response = await fetch('/gallery/api/filters');
+        const data = await response.json();
+
+        if (data.success && data.filters.length > 0) {
+            const container = document.getElementById('filter-buttons');
+            data.filters.forEach(filter => {
+                const button = document.createElement('button');
+                button.className = 'glass-button filter-btn';
+                button.dataset.filter = filter;
+                button.textContent = filter.replace('_', ' ').title();
+                button.style.cssText = 'background: rgba(255, 255, 255, 0.1); font-size: 0.9rem; padding: 8px 16px;';
+                button.addEventListener('click', () => {
+                    currentFilter = filter;
+                    updateFilterButtons();
+                    loadGallery(1, filter);
+                });
+                container.appendChild(button);
+            });
+        }
+    } catch (error) {
+        console.error('Failed to load filter buttons:', error);
+    }
+}
+
+// Update filter button states
+function updateFilterButtons() {
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+        if (btn.dataset.filter === currentFilter) {
+            btn.style.background = 'var(--accent-gradient)';
+        } else {
+            btn.style.background = 'rgba(255, 255, 255, 0.1)';
+        }
+    });
+}
+
+// Load gallery
+async function loadGallery(page = 1, filter = '') {
+    try {
+        showLoading(true);
+
+        const params = new URLSearchParams({
+            page: page,
+            per_page: currentPerPage
+        });
+
+        if (filter) {
+            params.append('filter', filter);
+        }
+
+        const response = await fetch(`/gallery/api/images?${params}`);
+        const data = await response.json();
+
+        if (data.success) {
+            renderGallery(data.images, data.pagination);
+            currentPage = data.pagination.page;
+        } else {
+            showAlert(data.error || 'Gagal memuat galeri', 'error');
+        }
+    } catch (error) {
+        showAlert('Terjadi kesalahan saat memuat galeri', 'error');
+    } finally {
+        showLoading(false);
+    }
+}
+
+// Render gallery
+function renderGallery(images, pagination) {
+    const galleryGrid = document.getElementById('gallery-grid');
+
+    if (images.length === 0) {
+        galleryGrid.innerHTML = `
+            <div class="glass-card" style="text-align: center; padding: 3rem; grid-column: 1 / -1;">
+                <div style="font-size: 4rem; margin-bottom: 1rem; color: var(--text-muted);">
+                    <i class="fas fa-search"></i>
+                </div>
+                <h3 style="margin: 0 0 1rem 0;">Tidak ada gambar ditemukan</h3>
+                <p style="margin: 0; color: var(--text-secondary);">
+                    ${currentFilter ? 'Tidak ada gambar dengan filter ini' : 'Coba filter lain atau mulai proses gambar baru'}
+                </p>
+            </div>
+        `;
+        return;
+    }
+
+    galleryGrid.innerHTML = images.map(image => `
+        <div class="glass-gallery-item" data-image-id="${image.id}">
+            <div style="position: relative; overflow: hidden; height: 200px;">
+                <img src="${image.image_url}"
+                     alt="${image.original_name} - ${image.filter_type}"
+                     loading="lazy"
+                     onclick="viewImage(${image.id})">
+                <div class="glass-overlay" style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: linear-gradient(to bottom, transparent, rgba(0,0,0,0.7)); display: flex; align-items: flex-end; padding: 1rem; opacity: 0; transition: opacity 0.3s ease;">
+                    <div style="color: white; width: 100%;">
+                        <div style="font-size: 0.8rem; opacity: 0.8;">${new Date(image.process_date).toLocaleDateString('id-ID')}</div>
+                    </div>
+                </div>
+            </div>
+            <div class="glass-gallery-content">
+                <h3 style="font-size: 1rem; margin-bottom: 0.5rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                    ${image.original_name}
+                </h3>
+                <div class="d-flex justify-between align-center" style="margin-bottom: 1rem;">
+                    <span class="filter-badge" style="background: var(--accent-gradient); padding: 4px 8px; border-radius: 20px; font-size: 0.8rem;">
+                        ${image.filter_type.replace('_', ' ').title()}
+                    </span>
+                    <span style="font-size: 0.8rem; color: var(--text-muted);">
+                        ${Math.round(image.file_size / 1024)} KB
+                    </span>
+                </div>
+                <div class="d-flex gap-2">
+                    <button onclick="viewImage(${image.id})" class="glass-button" style="flex: 1; font-size: 0.8rem; padding: 8px;">
+                        <i class="fas fa-eye"></i> Lihat
+                    </button>
+                    <button onclick="downloadImage(${image.id})" class="glass-button" style="flex: 1; font-size: 0.8rem; padding: 8px; background: var(--secondary-gradient);">
+                        <i class="fas fa-download"></i> Unduh
+                    </button>
+                </div>
+            </div>
+        </div>
+    `).join('');
+
+    // Re-attach hover effects
+    setupGalleryItemEffects();
+
+    // Update pagination (simplified - in production, you'd want to render full pagination)
+    updatePagination(pagination);
+}
+
+// Setup gallery item effects
+function setupGalleryItemEffects() {
+    document.querySelectorAll('.glass-gallery-item').forEach(item => {
+        const img = item.querySelector('img');
+        const overlay = item.querySelector('.glass-overlay');
+
+        if (img && overlay) {
+            item.addEventListener('mouseenter', () => {
+                overlay.style.opacity = '1';
+            });
+
+            item.addEventListener('mouseleave', () => {
+                overlay.style.opacity = '0';
+            });
+        }
+    });
+}
+
+// Update pagination
+function updatePagination(pagination) {
+    // This is simplified - in production, you'd render full pagination HTML
+    console.log('Current page:', pagination.page, 'Total pages:', pagination.total_pages);
+}
+
+// View image
+async function viewImage(imageId) {
+    try {
+        const response = await fetch(`/gallery/image/${imageId}`);
+        const html = await response.text();
+
+        if (response.ok) {
+            // Extract the image detail content
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(html, 'text/html');
+            const detailContent = doc.querySelector('.container').innerHTML;
+
+            document.getElementById('modal-content').innerHTML = detailContent;
+            document.getElementById('image-modal').style.display = 'flex';
+        }
+    } catch (error) {
+        showAlert('Gagal memuat detail gambar', 'error');
+    }
+}
+
+// Download image
+function downloadImage(imageId) {
+    window.open(`/gallery/download/${imageId}`, '_blank');
+}
+
+// Load page
+function loadPage(page) {
+    loadGallery(page, currentFilter);
+}
+
+// Close modal
+function closeModal() {
+    document.getElementById('image-modal').style.display = 'none';
+}
+
+// Handle filter button clicks
+document.addEventListener('click', (e) => {
+    if (e.target.classList.contains('filter-btn')) {
+        currentFilter = e.target.dataset.filter;
+        updateFilterButtons();
+        loadGallery(1, currentFilter);
+    }
+});
+</script>
+
+<style>
+.glass-overlay {
+    transition: opacity 0.3s ease;
+}
+
+.filter-badge {
+    text-transform: capitalize;
+    font-weight: 600;
+}
+
+@media (max-width: 768px) {
+    .glass-gallery {
+        grid-template-columns: 1fr;
+    }
+
+    #image-modal {
+        padding: 1rem;
+    }
+}
+</style>
+{% endblock %}

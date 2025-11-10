@@ -1,10 +1,17 @@
 from flask import Flask
 from app.config import Config
 from app.extensions import db, migrate
+import os
 
 def create_app(config_class=Config):
     """Application factory pattern for Flask app initialization"""
-    app = Flask(__name__)
+    # Set correct template and static folder paths
+    template_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'templates')
+    static_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'static')
+
+    app = Flask(__name__,
+                 template_folder=template_dir,
+                 static_folder=static_dir)
     app.config.from_object(config_class)
 
     # Initialize extensions
