@@ -57,9 +57,9 @@
 
     <!-- Gallery Grid -->
     <div id="gallery-section">
-        {% if pagination and pagination.items %}
+        {% if images %}
             <div class="glass-gallery" id="gallery-grid">
-                {% for image in pagination.items %}
+                {% for image in images %}
                 <div class="glass-gallery-item" data-image-id="{{ image.id }}">
                     <div style="position: relative; overflow: hidden; height: 200px;">
                         <img src="{{ url_for('static', filename='processed/' + image.processed_name) }}"

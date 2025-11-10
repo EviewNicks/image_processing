@@ -12,12 +12,17 @@ from PIL import Image
 class FileManager:
     """Service class for managing file operations"""
 
-    def __init__(self, upload_folder='static/uploads', processed_folder='static/processed'):
-        self.upload_folder = upload_folder
-        self.processed_folder = processed_folder
+    def __init__(self, upload_folder=None, processed_folder=None):
+        # Import here to avoid circular imports
+        from app import create_app
+        app = create_app()
+
+        # Use configured paths or defaults
+        self.upload_folder = upload_folder or app.config['UPLOAD_FOLDER']
+        self.processed_folder = processed_folder or app.config['PROCESSED_FOLDER']
         self.allowed_extensions = {'.jpg', '.jpeg', '.png', '.bmp', '.gif'}
         self.max_file_size = 16 * 1024 * 1024  # 16MB
-        self.max_image_dimension = 2048
+        self.max_image_dimension = 4096
 
     def is_allowed_file(self, filename):
         """Check if file extension is allowed"""
@@ -97,12 +102,15 @@ class FileManager:
             # Validate image integrity
             self.validate_image_file(file_path)
 
+            # Generate relative path for frontend access
+            relative_path = os.path.join('static/uploads', self.get_today_folder(), unique_filename)
+
             return {
                 'success': True,
                 'original_filename': original_filename,
                 'unique_filename': unique_filename,
                 'file_path': file_path,
-                'relative_path': os.path.relpath(file_path),
+                'relative_path': relative_path.replace('\\', '/'),  # Normalize path separators
                 'file_size': os.path.getsize(file_path),
                 'upload_date': datetime.now()
             }
@@ -174,11 +182,14 @@ class FileManager:
             # Save processed image
             processed_image.save(file_path, quality=85, optimize=True)
 
+            # Generate relative path for frontend access
+            relative_path = os.path.join('static/processed', self.get_today_folder(), processed_filename)
+
             return {
                 'success': True,
                 'processed_filename': processed_filename,
                 'file_path': file_path,
-                'relative_path': os.path.relpath(file_path),
+                'relative_path': relative_path.replace('\\', '/'),  # Normalize path separators
                 'file_size': os.path.getsize(file_path),
                 'filter_type': filter_type
             }

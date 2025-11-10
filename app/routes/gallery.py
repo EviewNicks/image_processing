@@ -15,20 +15,13 @@ gallery_bp = Blueprint('gallery', __name__)
 def gallery():
     """Gallery page displaying all processed images with pagination"""
     try:
-        page = request.args.get('page', 1, type=int)
-        per_page = request.args.get('per_page', 12, type=int)
-
-        # Validate parameters
-        page = validate_page_number(page)
-        per_page = min(max(per_page, 1), 24)  # Limit per_page to reasonable range
-
-        # Get paginated images
-        query = Image.query.order_by(Image.process_date.desc())
-        pagination = paginate_query(query, page, per_page)
-
-        return render_template('gallery.html', pagination=pagination)
-    except ValidationError as e:
-        return render_template('gallery.html', error=str(e))
+        # Simple implementation for now - get all images
+        images = Image.query.order_by(Image.process_date.desc()).all()
+        return render_template('gallery.html', images=images)
+    except Exception as e:
+        # Handle any errors gracefully
+        current_app.logger.error(f"Gallery error: {str(e)}")
+        return render_template('gallery.html', images=[], error=f"An error occurred: {str(e)}")
 
 @gallery_bp.route('/image/<int:image_id>')
 def view_image(image_id):

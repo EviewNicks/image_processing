@@ -19,9 +19,14 @@ from app.utils.validators import (
 
 processing_bp = Blueprint('processing', __name__)
 
-# Initialize services
-file_manager = FileManager()
-image_processor = ImageProcessor()
+# Initialize services lazily to avoid circular imports
+def get_file_manager():
+    from app.services.file_manager import FileManager
+    return FileManager()
+
+def get_image_processor():
+    from app.services.image_processor import ImageProcessor
+    return ImageProcessor()
 
 @processing_bp.route('/')
 def processing():
@@ -41,11 +46,13 @@ def upload_image():
             return jsonify({'success': False, 'error': 'No file selected'}), 400
 
         # Save uploaded file
+        file_manager = get_file_manager()
+        image_processor = get_image_processor()
         file_info = file_manager.save_uploaded_file(file)
 
         if file_info['success']:
             # Get image info
-            image_info = image_processor.get_image_info(file_info['file_path'])
+            image_info = file_manager.get_image_info(file_info['file_path'])
 
             return jsonify({
                 'success': True,
@@ -104,6 +111,7 @@ def apply_filter():
             return jsonify({'success': False, 'error': 'Original image not found'}), 404
 
         # Open and process image
+        image_processor = get_image_processor()
         with Image.open(full_path) as img:
             # Resize if too large
             processed_img = image_processor.resize_image(img)
@@ -113,6 +121,7 @@ def apply_filter():
 
         # Save processed image
         original_filename = os.path.basename(image_path)
+        file_manager = get_file_manager()
         processed_info = file_manager.save_processed_image(
             filtered_img, original_filename, filter_type
         )
@@ -151,6 +160,7 @@ def apply_filter():
 def get_available_filters():
     """Get list of available filters"""
     try:
+        image_processor = get_image_processor()
         filters = image_processor.get_available_filters()
         return jsonify({'success': True, 'filters': filters})
     except Exception as e:
@@ -191,6 +201,7 @@ def preview_filter():
             return jsonify({'success': False, 'error': 'Image not found'}), 404
 
         # Open and process image
+        image_processor = get_image_processor()
         with Image.open(full_path) as img:
             # Resize for preview (smaller for faster processing)
             preview_img = image_processor.resize_image(img, max_size=800)
