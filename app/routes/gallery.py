@@ -15,13 +15,38 @@ gallery_bp = Blueprint('gallery', __name__)
 def gallery():
     """Gallery page displaying all processed images with pagination"""
     try:
-        # Simple implementation for now - get all images
-        images = Image.query.order_by(Image.process_date.desc()).all()
-        return render_template('gallery.html', images=images)
+        # Get pagination parameters from URL or use defaults
+        page = request.args.get('page', 1, type=int)
+        per_page = 12
+
+        # Validate page number
+        page = validate_page_number(page)
+
+        # Build query with ordering
+        query = Image.query.order_by(Image.process_date.desc())
+
+        # Apply pagination using helper function
+        pagination = paginate_query(query, page, per_page)
+
+        # Render template with both images and pagination data
+        return render_template('gallery.html',
+                             images=pagination['items'],
+                             pagination=pagination)
+
+    except ValidationError as e:
+        # Handle validation errors (like invalid page number)
+        current_app.logger.warning(f"Gallery validation error: {str(e)}")
+        return render_template('gallery.html',
+                             images=[],
+                             pagination=None,
+                             error=f"Invalid parameter: {str(e)}")
     except Exception as e:
-        # Handle any errors gracefully
+        # Handle any other errors gracefully
         current_app.logger.error(f"Gallery error: {str(e)}")
-        return render_template('gallery.html', images=[], error=f"An error occurred: {str(e)}")
+        return render_template('gallery.html',
+                             images=[],
+                             pagination=None,
+                             error=f"An error occurred: {str(e)}")
 
 @gallery_bp.route('/image/<int:image_id>')
 def view_image(image_id):
@@ -104,7 +129,7 @@ def api_images():
                 'filter_type': image.filter_type,
                 'process_date': image.process_date.isoformat(),
                 'file_size': image.file_size,
-                'image_url': f"/static/processed/{image.processed_name}"
+                'image_url': f"/static/processed/{image.process_date.strftime('%Y-%m-%d')}/{image.processed_name}"
             })
 
         return jsonify({

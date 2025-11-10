@@ -62,7 +62,7 @@
                 {% for image in images %}
                 <div class="glass-gallery-item" data-image-id="{{ image.id }}">
                     <div style="position: relative; overflow: hidden; height: 200px;">
-                        <img src="{{ url_for('static', filename='processed/' + image.processed_name) }}"
+                        <img src="{{ url_for('static', filename='processed/' + image.process_date.strftime('%Y-%m-%d') + '/' + image.processed_name) }}"
                              alt="{{ image.original_name }} - {{ image.filter_type }}"
                              loading="lazy"
                              onclick="viewImage({{ image.id }})">

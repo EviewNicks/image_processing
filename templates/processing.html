@@ -110,7 +110,8 @@
                 <div class="glass-card">
                     <h4 class="preview-label">Gambar Asli</h4>
                     <img id="original-preview" src="" alt="Original">
-                    <div id="original-info" style="margin-top: 1rem; font-size: 0.9rem; color: var(--text-secondary);"></div>
+                    <div id="original-info" style="margin-top: 1rem; font-size: 0.9rem; color: var(--text-secondary);">
+                    </div>
                 </div>
             </div>
 
@@ -118,7 +119,8 @@
                 <div class="glass-card">
                     <h4 class="preview-label">Hasil Filter</h4>
                     <img id="filtered-preview" src="" alt="Filtered">
-                    <div id="filtered-info" style="margin-top: 1rem; font-size: 0.9rem; color: var(--text-secondary);"></div>
+                    <div id="filtered-info" style="margin-top: 1rem; font-size: 0.9rem; color: var(--text-secondary);">
+                    </div>
                 </div>
             </div>
         </div>
@@ -149,180 +151,207 @@
 
 {% block extra_js %}
 <script>
-// Global variables
-let currentFile = null;
-let currentFilter = null;
-let filterParameters = {};
+    // Global variables
+    let currentFile = null;
+    let currentFilter = null;
+    let filterParameters = {};
 
-// DOM elements
-const uploadArea = document.getElementById('upload-area');
-const fileInput = document.getElementById('file-input');
-const uploadSection = document.getElementById('upload-section');
-const processingSection = document.getElementById('processing-section');
-const filterGrid = document.getElementById('filter-grid');
-const previewSection = document.getElementById('preview-section');
-const originalPreview = document.getElementById('original-preview');
-const filteredPreview = document.getElementById('filtered-preview');
-const originalInfo = document.getElementById('original-info');
-const filteredInfo = document.getElementById('filtered-info');
-const parameterControls = document.getElementById('parameter-controls');
-const parameterSlider = document.getElementById('parameter-slider');
-const actionButtons = document.getElementById('action-buttons');
-const applyFilterBtn = document.getElementById('apply-filter-btn');
-const resetBtn = document.getElementById('reset-btn');
-const newImageBtn = document.getElementById('new-image-btn');
+    // DOM elements
+    const uploadArea = document.getElementById('upload-area');
+    const fileInput = document.getElementById('file-input');
+    const uploadSection = document.getElementById('upload-section');
+    const processingSection = document.getElementById('processing-section');
+    const filterGrid = document.getElementById('filter-grid');
+    const previewSection = document.getElementById('preview-section');
+    const originalPreview = document.getElementById('original-preview');
+    const filteredPreview = document.getElementById('filtered-preview');
+    const originalInfo = document.getElementById('original-info');
+    const filteredInfo = document.getElementById('filtered-info');
+    const parameterControls = document.getElementById('parameter-controls');
+    const parameterSlider = document.getElementById('parameter-slider');
+    const actionButtons = document.getElementById('action-buttons');
+    const applyFilterBtn = document.getElementById('apply-filter-btn');
+    const resetBtn = document.getElementById('reset-btn');
+    const newImageBtn = document.getElementById('new-image-btn');
 
-// Initialize
-document.addEventListener('DOMContentLoaded', function() {
-    loadFilters();
-    setupEventListeners();
-});
+    // Initialize
+    document.addEventListener('DOMContentLoaded', function ()
+    {
+        loadFilters();
+        setupEventListeners();
+    });
 
-// Load available filters
-async function loadFilters() {
-    try {
-        const response = await fetch('/process/filters');
-        const data = await response.json();
+    // Load available filters
+    async function loadFilters()
+    {
+        try
+        {
+            const response = await fetch('/process/filters');
+            const data = await response.json();
 
-        if (data.success) {
-            renderFilters(data.filters);
+            if (data.success)
+            {
+                renderFilters(data.filters);
+            }
+        } catch (error)
+        {
+            showAlert('Gagal memuat filter', 'error');
         }
-    } catch (error) {
-        showAlert('Gagal memuat filter', 'error');
     }
-}
 
-// Render filter buttons
-function renderFilters(filters) {
-    filterGrid.innerHTML = '';
+    // Render filter buttons
+    function renderFilters(filters)
+    {
+        filterGrid.innerHTML = '';
 
-    Object.entries(filters).forEach(([key, description]) => {
-        const filterItem = document.createElement('div');
-        filterItem.className = 'glass-filter-item';
-        filterItem.dataset.filter = key;
+        Object.entries(filters).forEach(([key, description]) =>
+        {
+            const filterItem = document.createElement('div');
+            filterItem.className = 'glass-filter-item';
+            filterItem.dataset.filter = key;
 
-        const icons = {
-            'grayscale': 'fa-adjust',
-            'blur': 'fa-circle',
-            'sharpen': 'fa-mountain',
-            'edge_detection': 'fa-border-style',
-            'brightness': 'fa-sun',
-            'contrast': 'fa-adjust-half',
-            'sepia': 'fa-coffee',
-            'invert': 'fa-exchange-alt'
-        };
+            const icons = {
+                'grayscale': 'fa-adjust',
+                'blur': 'fa-circle',
+                'sharpen': 'fa-mountain',
+                'edge_detection': 'fa-border-style',
+                'brightness': 'fa-sun',
+                'contrast': 'fa-adjust-half',
+                'sepia': 'fa-coffee',
+                'invert': 'fa-exchange-alt'
+            };
 
-        filterItem.innerHTML = `
+            filterItem.innerHTML = `
             <h3><i class="fas ${icons[key] || 'fa-filter'}"></i> ${formatFilterName(key)}</h3>
             <p>${description}</p>
         `;
 
-        filterItem.addEventListener('click', () => selectFilter(key));
-        filterGrid.appendChild(filterItem);
-    });
-}
-
-// Format filter name for display
-function formatFilterName(filterKey) {
-    return filterKey.split('_').map(word =>
-        word.charAt(0).toUpperCase() + word.slice(1)
-    ).join(' ');
-}
-
-// Setup event listeners
-function setupEventListeners() {
-    // Upload area click
-    uploadArea.addEventListener('click', () => fileInput.click());
-
-    // File input change
-    fileInput.addEventListener('change', handleFileSelect);
-
-    // Drag and drop
-    uploadArea.addEventListener('dragover', (e) => {
-        e.preventDefault();
-        uploadArea.classList.add('dragover');
-    });
-
-    uploadArea.addEventListener('dragleave', () => {
-        uploadArea.classList.remove('dragover');
-    });
-
-    uploadArea.addEventListener('drop', (e) => {
-        e.preventDefault();
-        uploadArea.classList.remove('dragover');
-        const files = e.dataTransfer.files;
-        if (files.length > 0) {
-            handleFile(files[0]);
-        }
-    });
-
-    // Action buttons
-    applyFilterBtn.addEventListener('click', applyFilter);
-    resetBtn.addEventListener('click', resetFilter);
-    newImageBtn.addEventListener('click', uploadNewImage);
-}
-
-// Handle file selection
-function handleFileSelect(e) {
-    const file = e.target.files[0];
-    if (file) {
-        handleFile(file);
+            filterItem.addEventListener('click', () => selectFilter(key));
+            filterGrid.appendChild(filterItem);
+        });
     }
-}
 
-// Handle file
-async function handleFile(file) {
-    try {
-        // Validate file
-        if (!file.type.startsWith('image/')) {
-            showAlert('File harus berupa gambar', 'error');
-            return;
-        }
+    // Format filter name for display
+    function formatFilterName(filterKey)
+    {
+        return filterKey.split('_').map(word =>
+            word.charAt(0).toUpperCase() + word.slice(1)
+        ).join(' ');
+    }
 
-        if (file.size > 16 * 1024 * 1024) { // 16MB
-            showAlert('Ukuran file terlalu besar (maksimal 16MB)', 'error');
-            return;
-        }
+    // Setup event listeners
+    function setupEventListeners()
+    {
+        // Upload area click
+        uploadArea.addEventListener('click', () => fileInput.click());
 
-        showLoading(true);
+        // File input change
+        fileInput.addEventListener('change', handleFileSelect);
 
-        // Create form data
-        const formData = new FormData();
-        formData.append('file', file);
-
-        // Upload file
-        const response = await fetch('/process/upload', {
-            method: 'POST',
-            body: formData
+        // Drag and drop
+        uploadArea.addEventListener('dragover', (e) =>
+        {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
         });
 
-        const data = await response.json();
+        uploadArea.addEventListener('dragleave', () =>
+        {
+            uploadArea.classList.remove('dragover');
+        });
 
-        if (data.success) {
-            currentFile = data.file_info;
-            showProcessingSection();
-            displayOriginalImage();
-        } else {
-            showAlert(data.error || 'Upload gagal', 'error');
-        }
-    } catch (error) {
-        showAlert('Terjadi kesalahan saat upload', 'error');
-    } finally {
-        showLoading(false);
+        uploadArea.addEventListener('drop', (e) =>
+        {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0)
+            {
+                handleFile(files[0]);
+            }
+        });
+
+        // Action buttons
+        applyFilterBtn.addEventListener('click', applyFilter);
+        resetBtn.addEventListener('click', resetFilter);
+        newImageBtn.addEventListener('click', uploadNewImage);
     }
-}
 
-// Show processing section
-function showProcessingSection() {
-    uploadSection.style.display = 'none';
-    processingSection.style.display = 'block';
-    processingSection.scrollIntoView({ behavior: 'smooth' });
-}
+    // Handle file selection
+    function handleFileSelect(e)
+    {
+        const file = e.target.files[0];
+        if (file)
+        {
+            handleFile(file);
+        }
+    }
 
-// Display original image
-function displayOriginalImage() {
-    originalPreview.src = currentFile.relative_path;
-    originalInfo.innerHTML = `
+    // Handle file
+    async function handleFile(file)
+    {
+        try
+        {
+            // Validate file
+            if (!file.type.startsWith('image/'))
+            {
+                showAlert('File harus berupa gambar', 'error');
+                return;
+            }
+
+            if (file.size > 16 * 1024 * 1024)
+            { // 16MB
+                showAlert('Ukuran file terlalu besar (maksimal 16MB)', 'error');
+                return;
+            }
+
+            showLoading(true);
+
+            // Create form data
+            const formData = new FormData();
+            formData.append('file', file);
+
+            // Upload file
+            const response = await fetch('/process/upload', {
+                method: 'POST',
+                body: formData
+            });
+
+            const data = await response.json();
+
+            if (data.success)
+            {
+                currentFile = data.file_info;
+                showProcessingSection();
+                displayOriginalImage();
+            } else
+            {
+                showAlert(data.error || 'Upload gagal', 'error');
+            }
+        } catch (error)
+        {
+            showAlert('Terjadi kesalahan saat upload', 'error');
+        } finally
+        {
+            showLoading(false);
+        }
+    }
+
+    // Show processing section
+    function showProcessingSection()
+    {
+        uploadSection.style.display = 'none';
+        processingSection.style.display = 'block';
+        processingSection.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    // Display original image
+    function displayOriginalImage()
+    {
+        // Fix URL construction for static files
+        const staticPath = currentFile.relative_path.replace(/^static\//, '');
+        originalPreview.src = "{{ url_for('static', filename='') }}" + staticPath;
+        originalInfo.innerHTML = `
         <div><strong>Nama:</strong> ${currentFile.original_filename}</div>
         <div><strong>Ukuran:</strong> ${formatFileSize(currentFile.file_size)}</div>
         ${currentFile.image_info ? `
@@ -330,44 +359,49 @@ function displayOriginalImage() {
             <div><strong>Format:</strong> ${currentFile.image_info.format}</div>
         ` : ''}
     `;
-}
-
-// Select filter
-function selectFilter(filterKey) {
-    currentFilter = filterKey;
-
-    // Update UI
-    document.querySelectorAll('.glass-filter-item').forEach(item => {
-        item.classList.remove('active');
-    });
-    document.querySelector(`[data-filter="${filterKey}"]`).classList.add('active');
-
-    // Show/hide parameter controls
-    if (['blur', 'sharpen', 'brightness', 'contrast'].includes(filterKey)) {
-        showParameterControls(filterKey);
-    } else {
-        parameterControls.style.display = 'none';
-        filterParameters = {};
     }
 
-    // Generate preview
-    generatePreview();
-}
+    // Select filter
+    function selectFilter(filterKey)
+    {
+        currentFilter = filterKey;
 
-// Show parameter controls
-function showParameterControls(filterKey) {
-    parameterControls.style.display = 'block';
+        // Update UI
+        document.querySelectorAll('.glass-filter-item').forEach(item =>
+        {
+            item.classList.remove('active');
+        });
+        document.querySelector(`[data-filter="${filterKey}"]`).classList.add('active');
 
-    const configs = {
-        'blur': { min: 0.1, max: 10, step: 0.1, default: 2, label: 'Intensitas Blur' },
-        'sharpen': { min: 0.5, max: 3, step: 0.1, default: 1.5, label: 'Faktor Sharpen' },
-        'brightness': { min: 0, max: 2, step: 0.1, default: 1.2, label: 'Kecerahan' },
-        'contrast': { min: 0, max: 2, step: 0.1, default: 1.5, label: 'Kontras' }
-    };
+        // Show/hide parameter controls
+        if (['blur', 'sharpen', 'brightness', 'contrast'].includes(filterKey))
+        {
+            showParameterControls(filterKey);
+        } else
+        {
+            parameterControls.style.display = 'none';
+            filterParameters = {};
+        }
 
-    const config = configs[filterKey];
+        // Generate preview
+        generatePreview();
+    }
 
-    parameterSlider.innerHTML = `
+    // Show parameter controls
+    function showParameterControls(filterKey)
+    {
+        parameterControls.style.display = 'block';
+
+        const configs = {
+            'blur': { min: 0.1, max: 10, step: 0.1, default: 2, label: 'Intensitas Blur' },
+            'sharpen': { min: 0.5, max: 3, step: 0.1, default: 1.5, label: 'Faktor Sharpen' },
+            'brightness': { min: 0, max: 2, step: 0.1, default: 1.2, label: 'Kecerahan' },
+            'contrast': { min: 0, max: 2, step: 0.1, default: 1.5, label: 'Kontras' }
+        };
+
+        const config = configs[filterKey];
+
+        parameterSlider.innerHTML = `
         <label>${config.label}:</label>
         <input type="range"
                id="filter-slider"
@@ -379,140 +413,159 @@ function showParameterControls(filterKey) {
         <div class="slider-value" id="slider-value">${config.default}</div>
     `;
 
-    const slider = document.getElementById('filter-slider');
-    const sliderValue = document.getElementById('slider-value');
+        const slider = document.getElementById('filter-slider');
+        const sliderValue = document.getElementById('slider-value');
 
-    slider.addEventListener('input', (e) => {
-        const value = parseFloat(e.target.value);
-        sliderValue.textContent = value.toFixed(1);
-        filterParameters.radius = value;
-        filterParameters.factor = value;
-        generatePreview();
-    });
-
-    // Set initial parameter
-    if (filterKey === 'blur') {
-        filterParameters.radius = config.default;
-    } else {
-        filterParameters.factor = config.default;
-    }
-}
-
-// Generate preview
-async function generatePreview() {
-    if (!currentFile || !currentFilter) return;
-
-    try {
-        const requestData = {
-            image_path: currentFile.relative_path,
-            filter_type: currentFilter,
-            ...filterParameters
-        };
-
-        const response = await fetch('/process/preview', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify(requestData)
+        slider.addEventListener('input', (e) =>
+        {
+            const value = parseFloat(e.target.value);
+            sliderValue.textContent = value.toFixed(1);
+            filterParameters.radius = value;
+            filterParameters.factor = value;
+            generatePreview();
         });
 
-        const data = await response.json();
-
-        if (data.success) {
-            filteredPreview.src = data.preview_data;
-            previewSection.style.display = 'grid';
-            actionButtons.style.display = 'flex';
-        } else {
-            showAlert(data.error || 'Preview gagal', 'error');
+        // Set initial parameter
+        if (filterKey === 'blur')
+        {
+            filterParameters.radius = config.default;
+        } else
+        {
+            filterParameters.factor = config.default;
         }
-    } catch (error) {
-        showAlert('Terjadi kesalahan saat generate preview', 'error');
     }
-}
 
-// Apply filter
-async function applyFilter() {
-    if (!currentFile || !currentFilter) return;
+    // Generate preview
+    async function generatePreview()
+    {
+        if (!currentFile || !currentFilter) return;
 
-    try {
-        showLoading(true);
+        try
+        {
+            const requestData = {
+                image_path: currentFile.relative_path,
+                filter_type: currentFilter,
+                ...filterParameters
+            };
 
-        const requestData = {
-            image_path: currentFile.relative_path,
-            filter_type: currentFilter,
-            ...filterParameters
-        };
+            const response = await fetch('/process/preview', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(requestData)
+            });
 
-        const response = await fetch('/process/apply_filter', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify(requestData)
-        });
+            const data = await response.json();
 
-        const data = await response.json();
+            if (data.success)
+            {
+                filteredPreview.src = data.preview_data;
+                previewSection.style.display = 'grid';
+                actionButtons.style.display = 'flex';
+            } else
+            {
+                showAlert(data.error || 'Preview gagal', 'error');
+            }
+        } catch (error)
+        {
+            showAlert('Terjadi kesalahan saat generate preview', 'error');
+        }
+    }
 
-        if (data.success) {
-            showAlert('Filter berhasil diterapkan! <a href="/gallery" style="color: inherit; text-decoration: underline;">Lihat di galeri</a>', 'success');
+    // Apply filter
+    async function applyFilter()
+    {
+        if (!currentFile || !currentFilter) return;
 
-            // Update filtered preview with high quality image
-            filteredPreview.src = data.processed_info.relative_path;
-            filteredInfo.innerHTML = `
+        try
+        {
+            showLoading(true);
+
+            const requestData = {
+                image_path: currentFile.relative_path,
+                filter_type: currentFilter,
+                ...filterParameters
+            };
+
+            const response = await fetch('/process/apply_filter', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(requestData)
+            });
+
+            const data = await response.json();
+
+            if (data.success)
+            {
+                showAlert('Filter berhasil diterapkan! <a href="/gallery" style="color: inherit; text-decoration: underline;">Lihat di galeri</a>', 'success');
+
+                // Update filtered preview with high quality image
+                const processedStaticPath = data.processed_info.relative_path.replace(/^static\//, '');
+                filteredPreview.src = "{{ url_for('static', filename='') }}" + processedStaticPath;
+                filteredInfo.innerHTML = `
                 <div><strong>Filter:</strong> ${formatFilterName(data.processed_info.filter_type)}</div>
                 <div><strong>Ukuran:</strong> ${formatFileSize(data.processed_info.file_size)}</div>
             `;
 
-            // Hide apply button after success
-            applyFilterBtn.style.display = 'none';
-        } else {
-            showAlert(data.error || 'Filter gagal diterapkan', 'error');
+                // Hide apply button after success
+                applyFilterBtn.style.display = 'none';
+            } else
+            {
+                showAlert(data.error || 'Filter gagal diterapkan', 'error');
+            }
+        } catch (error)
+        {
+            showAlert('Terjadi kesalahan saat menerapkan filter', 'error');
+        } finally
+        {
+            showLoading(false);
         }
-    } catch (error) {
-        showAlert('Terjadi kesalahan saat menerapkan filter', 'error');
-    } finally {
-        showLoading(false);
     }
-}
 
-// Reset filter
-function resetFilter() {
-    currentFilter = null;
-    filterParameters = {};
+    // Reset filter
+    function resetFilter()
+    {
+        currentFilter = null;
+        filterParameters = {};
 
-    document.querySelectorAll('.glass-filter-item').forEach(item => {
-        item.classList.remove('active');
-    });
+        document.querySelectorAll('.glass-filter-item').forEach(item =>
+        {
+            item.classList.remove('active');
+        });
 
-    filteredPreview.src = '';
-    filteredInfo.innerHTML = '';
-    parameterControls.style.display = 'none';
-    previewSection.style.display = 'none';
-    actionButtons.style.display = 'none';
-    applyFilterBtn.style.display = 'inline-block';
-}
+        filteredPreview.src = '';
+        filteredInfo.innerHTML = '';
+        parameterControls.style.display = 'none';
+        previewSection.style.display = 'none';
+        actionButtons.style.display = 'none';
+        applyFilterBtn.style.display = 'inline-block';
+    }
 
-// Upload new image
-function uploadNewImage() {
-    currentFile = null;
-    currentFilter = null;
-    filterParameters = {};
+    // Upload new image
+    function uploadNewImage()
+    {
+        currentFile = null;
+        currentFilter = null;
+        filterParameters = {};
 
-    uploadSection.style.display = 'block';
-    processingSection.style.display = 'none';
-    fileInput.value = '';
+        uploadSection.style.display = 'block';
+        processingSection.style.display = 'none';
+        fileInput.value = '';
 
-    resetFilter();
-}
+        resetFilter();
+    }
 
-// Utility functions
-function formatFileSize(bytes) {
-    if (bytes === 0) return '0 Bytes';
-    const k = 1024;
-    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
-}
+    // Utility functions
+    function formatFileSize(bytes)
+    {
+        if (bytes === 0) return '0 Bytes';
+        const k = 1024;
+        const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+    }
 </script>
 {% endblock %}

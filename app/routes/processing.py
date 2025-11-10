@@ -4,7 +4,7 @@ Processing routes for image upload and filter application
 
 from flask import Blueprint, render_template, request, jsonify, current_app, send_file
 from werkzeug.utils import secure_filename
-from PIL import Image
+from PIL import Image as PILImage
 import os
 import tempfile
 
@@ -27,6 +27,51 @@ def get_file_manager():
 def get_image_processor():
     from app.services.image_processor import ImageProcessor
     return ImageProcessor()
+
+def resolve_image_path(image_path):
+    """
+    Resolve and validate image path with security checks
+
+    Args:
+        image_path: Relative path from frontend (e.g., 'static/uploads/2025-11-10/file.jpg')
+
+    Returns:
+        tuple: (full_path, error_message)
+    """
+    try:
+        # Input validation
+        if not image_path or not isinstance(image_path, str):
+            return None, "Invalid image path"
+
+        # Security check: prevent path traversal
+        if '..' in image_path or image_path.startswith('/'):
+            return None, "Invalid path format"
+
+        # Expected patterns
+        if not (image_path.startswith('static/uploads/') or image_path.startswith('static/processed/')):
+            return None, "Path must be within static directories"
+
+        # Construct and normalize full path (use project root, not app root)
+        project_root = os.path.dirname(current_app.root_path)
+        full_path = os.path.normpath(os.path.join(project_root, image_path.lstrip('/')))
+
+        # Security validation: ensure resolved path is within expected directories
+        expected_base = os.path.normpath(os.path.join(project_root, 'static'))
+        if not os.path.commonpath([full_path, expected_base]) == expected_base:
+            current_app.logger.warning(f"Potential path traversal attempt: {image_path} -> {full_path}")
+            return None, "Access denied"
+
+        # Final existence check
+        if not os.path.exists(full_path):
+            current_app.logger.error(f"File not found: {full_path} (from: {image_path})")
+            return None, f"File not found: {os.path.basename(image_path)}"
+
+        current_app.logger.debug(f"Path resolved successfully: {image_path} -> {full_path}")
+        return full_path, None
+
+    except Exception as e:
+        current_app.logger.error(f"Path resolution error for {image_path}: {str(e)}")
+        return None, f"Path resolution failed: {str(e)}"
 
 @processing_bp.route('/')
 def processing():
@@ -89,30 +134,28 @@ def apply_filter():
         if not image_path or not filter_type:
             return jsonify({'success': False, 'error': 'Missing required fields'}), 400
 
-        # Validate filter type
-        validate_filter_type(filter_type)
+        # Simple validation - check filter type exists
+        available_filters = ['grayscale', 'blur', 'sharpen', 'edge_detection', 'brightness', 'contrast', 'sepia', 'invert']
+        if filter_type not in available_filters:
+            return jsonify({'success': False, 'error': 'Invalid filter type'}), 400
 
-        # Get filter parameters
-        filter_params = {}
-        if filter_type == 'blur':
-            radius = data.get('radius', 2.0)
-            filter_params['radius'] = validate_blur_radius(radius)
-        elif filter_type == 'sharpen':
-            factor = data.get('factor', 1.5)
-            filter_params['factor'] = validate_sharpen_factor(factor)
-        elif filter_type in ['brightness', 'contrast']:
-            factor = data.get('factor', 1.2 if filter_type == 'brightness' else 1.5)
-            filter_params['factor'] = validate_brightness_contrast_factor(factor)
+        # Use default parameters for all filters (simplified approach)
+        default_params = {
+            'blur': {'radius': 2.0},
+            'sharpen': {'factor': 1.5},
+            'brightness': {'factor': 1.2},
+            'contrast': {'factor': 1.5}
+        }
+        filter_params = default_params.get(filter_type, {})
 
-        # Construct full image path
-        full_path = os.path.join(current_app.root_path, image_path)
-
-        if not os.path.exists(full_path):
-            return jsonify({'success': False, 'error': 'Original image not found'}), 404
+        # Resolve and validate image path with security checks
+        full_path, path_error = resolve_image_path(image_path)
+        if path_error:
+            return jsonify({'success': False, 'error': path_error}), 404
 
         # Open and process image
         image_processor = get_image_processor()
-        with Image.open(full_path) as img:
+        with PILImage.open(full_path) as img:
             # Resize if too large
             processed_img = image_processor.resize_image(img)
 
@@ -153,8 +196,18 @@ def apply_filter():
     except ValidationError as e:
         return jsonify({'success': False, 'error': str(e)}), 400
     except Exception as e:
-        current_app.logger.error(f"Filter application error: {str(e)}")
-        return jsonify({'success': False, 'error': 'Filter application failed. Please try again.'}), 500
+        # Enhanced error logging with context
+        current_app.logger.error(f"Filter application error: {str(e)}", extra={
+            'filter_type': filter_type,
+            'image_path': image_path,
+            'full_path': full_path if 'full_path' in locals() else 'N/A',
+            'filter_params': filter_params
+        })
+        return jsonify({
+            'success': False,
+            'error': 'Filter application failed. Please try again.',
+            'details': str(e) if current_app.debug else None
+        }), 500
 
 @processing_bp.route('/filters')
 def get_available_filters():
@@ -179,30 +232,28 @@ def preview_filter():
         image_path = data['image_path']
         filter_type = data['filter_type']
 
-        # Validate filter type
-        validate_filter_type(filter_type)
+        # Simple validation - check filter type exists
+        available_filters = ['grayscale', 'blur', 'sharpen', 'edge_detection', 'brightness', 'contrast', 'sepia', 'invert']
+        if filter_type not in available_filters:
+            return jsonify({'success': False, 'error': 'Invalid filter type'}), 400
 
-        # Get filter parameters
-        filter_params = {}
-        if filter_type == 'blur':
-            radius = data.get('radius', 2.0)
-            filter_params['radius'] = validate_blur_radius(radius)
-        elif filter_type == 'sharpen':
-            factor = data.get('factor', 1.5)
-            filter_params['factor'] = validate_sharpen_factor(factor)
-        elif filter_type in ['brightness', 'contrast']:
-            factor = data.get('factor', 1.2 if filter_type == 'brightness' else 1.5)
-            filter_params['factor'] = validate_brightness_contrast_factor(factor)
+        # Use default parameters for all filters (simplified approach)
+        default_params = {
+            'blur': {'radius': 2.0},
+            'sharpen': {'factor': 1.5},
+            'brightness': {'factor': 1.2},
+            'contrast': {'factor': 1.5}
+        }
+        filter_params = default_params.get(filter_type, {})
 
-        # Construct full image path
-        full_path = os.path.join(current_app.root_path, image_path)
-
-        if not os.path.exists(full_path):
-            return jsonify({'success': False, 'error': 'Image not found'}), 404
+        # Resolve and validate image path with security checks
+        full_path, path_error = resolve_image_path(image_path)
+        if path_error:
+            return jsonify({'success': False, 'error': path_error}), 404
 
         # Open and process image
         image_processor = get_image_processor()
-        with Image.open(full_path) as img:
+        with PILImage.open(full_path) as img:
             # Resize for preview (smaller for faster processing)
             preview_img = image_processor.resize_image(img, max_size=800)
             filtered_preview = image_processor.apply_filter(preview_img, filter_type, **filter_params)
@@ -228,5 +279,15 @@ def preview_filter():
     except ValidationError as e:
         return jsonify({'success': False, 'error': str(e)}), 400
     except Exception as e:
-        current_app.logger.error(f"Preview generation error: {str(e)}")
-        return jsonify({'success': False, 'error': 'Preview generation failed'}), 500
+        # Enhanced error logging with context
+        current_app.logger.error(f"Preview generation error: {str(e)}", extra={
+            'filter_type': filter_type,
+            'image_path': image_path,
+            'full_path': full_path if 'full_path' in locals() else 'N/A',
+            'filter_params': filter_params
+        })
+        return jsonify({
+            'success': False,
+            'error': 'Preview generation failed.',
+            'details': str(e) if current_app.debug else None
+        }), 500
